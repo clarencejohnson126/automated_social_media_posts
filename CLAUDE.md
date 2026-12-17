@@ -72,7 +72,7 @@ from the last.**
    Foto, ein Vision-Check verwirft Bilder mit Text/Logo (max. 3 Versuche), dann setzt
    `brand_overlay.py` ein Onyx-Band mit geprüfter Headline (Plus Jakarta Sans) und
    dem ECHTEN Chrom-Logo. Neue Headlines nur in `JOHNSON_HEADLINES` ergänzen,
-   Rechtschreibung prüfen. Posting: Di + Fr 08:00 Berlin (Hetzner-Cron).
+   Rechtschreibung prüfen. Posting: Di + Fr 19:00 Berlin (Hetzner-Cron).
    **Redaktionsplan:** EINE Zielgruppe pro Woche (`autopost.WEEKLY_THEMES`),
    Di und Fr je eine Leistung (Umzug / Entrümpelung / Haushaltsauflösung).
    Johnson macht Entrümpelung UND Umzüge, beides muss regelmäßig vorkommen.

@@ -45,7 +45,7 @@ if not (TOKEN and PAGE_ID and IG_ID):
     sys.exit(1)
 
 GRAPH = "https://graph.facebook.com/v21.0"
-# Taktung macht der Hetzner-Wrapper (Cron Di + Fr 08:00 Berlin). Das hier ist
+# Taktung macht der Hetzner-Wrapper (Cron Di + Fr 19:00 Berlin). Das hier ist
 # nur ein Sicherheitsnetz gegen Doppelposts am selben Tag.
 MIN_HOURS_BETWEEN_POSTS = 30
 
