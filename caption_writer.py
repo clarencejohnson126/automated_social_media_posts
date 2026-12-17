@@ -60,13 +60,12 @@ def _check_du_form(caption: str) -> None:
 def _allowed_offer_figures() -> list[re.Pattern]:
     """Echte, von Clarence freigegebene Angebotszahlen (content_calendar.JANUARY_OFFER)."""
     try:
-        from content_calendar import JANUARY_OFFER
+        from content_calendar import BLACK_FRIDAY_OFFER, JANUARY_OFFER
     except Exception:
         return []
-    if not JANUARY_OFFER:
-        return []
+    offers = " ".join(o for o in (JANUARY_OFFER, BLACK_FRIDAY_OFFER) if o)
     return [re.compile(rf"\b{re.escape(n)}\s?(?:%|prozent\b)", re.I)
-            for n in re.findall(r"(\d+)\s?%", JANUARY_OFFER)]
+            for n in set(re.findall(r"(\d+)\s?%", offers))]
 
 
 def _check_no_fabrication(caption: str) -> None:

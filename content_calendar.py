@@ -34,7 +34,7 @@ def black_friday(year: int) -> date:
 
 # Black-Friday-Angebot (Clarence muss es festlegen). Solange None, läuft die
 # Black Week OHNE Posts, weil ein Black-Friday-Post ohne echtes Angebot leer wirkt.
-BLACK_FRIDAY_OFFER: str | None = None
+BLACK_FRIDAY_OFFER: str | None = "20 % Black-Friday-Rabatt"  # Clarence, 2026-12-17
 
 # Echtes Angebot von Clarence, sonst None (dann wird kein Rabatt erwähnt).
 JANUARY_OFFER: str | None = "15 % Neujahrsrabatt im Januar"  # Clarence, 2026-12-17
