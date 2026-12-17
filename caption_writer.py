@@ -57,8 +57,23 @@ def _check_du_form(caption: str) -> None:
         raise ValueError(f"Johnson caption uses Sie-Form ({m.group(0)!r}): {caption[:200]}")
 
 
+def _allowed_offer_figures() -> list[re.Pattern]:
+    """Echte, von Clarence freigegebene Angebotszahlen (content_calendar.JANUARY_OFFER)."""
+    try:
+        from content_calendar import JANUARY_OFFER
+    except Exception:
+        return []
+    if not JANUARY_OFFER:
+        return []
+    return [re.compile(rf"\b{re.escape(n)}\s?(?:%|prozent\b)", re.I)
+            for n in re.findall(r"(\d+)\s?%", JANUARY_OFFER)]
+
+
 def _check_no_fabrication(caption: str) -> None:
-    """Raise ValueError if the caption contains an invented reference/stat."""
+    """Raise ValueError if the caption contains an invented reference/stat.
+    Ausnahme: die echte, freigegebene Angebotszahl (z. B. 15 % Neujahrsrabatt)."""
+    for allowed in _allowed_offer_figures():
+        caption = allowed.sub("[ANGEBOT]", caption)
     for pattern in _FABRICATION_PATTERNS:
         match = pattern.search(caption)
         if match:

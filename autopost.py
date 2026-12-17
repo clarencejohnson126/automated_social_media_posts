@@ -264,9 +264,17 @@ def publish_ig(page_token: str, image_path: Path, caption: str) -> dict:
     return r.json()
 
 
+NOT_A_POST_DAY = 10  # Exit-Code: heute kein Posttag (Wrapper aktualisiert dann keinen State)
+
+
 def main() -> None:
     if DRY_RUN:
         return dry_run()
+    if BRAND == "johnson-services":
+        from content_calendar import is_post_day
+        if not is_post_day(date.today()):
+            print(f"[{BRAND}] {date.today()} ist kein Posttag (nur Di/Fr + Feiertage).")
+            sys.exit(NOT_A_POST_DAY)
     last = last_post_ts()
     now = datetime.now(timezone.utc)
     if last is not None:
@@ -366,6 +374,8 @@ if __name__ == "__main__":
         sys.exit(0)
     try:
         main()
+    except SystemExit:
+        raise
     except BaseException as e:
         import traceback
         tb = traceback.format_exc()

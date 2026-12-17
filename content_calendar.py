@@ -26,7 +26,7 @@ from datetime import date, timedelta
 POST_WEEKDAYS = (1, 4)  # Di, Fr
 
 # Echtes Angebot von Clarence, sonst None (dann wird kein Rabatt erwähnt).
-JANUARY_OFFER: str | None = None
+JANUARY_OFFER: str | None = "15 % Neujahrsrabatt im Januar"  # Clarence, 2026-12-17
 
 
 def easter(year: int) -> date:
@@ -59,6 +59,56 @@ def season_scene(day: date) -> str:
     if m in (6, 7, 8):
         return "Sommer: kräftige Sonne, lange Schatten, leichte Kleidung, Sommerstimmung"
     return "Herbst: goldenes Licht, bunte Blätter, gemütliche Stimmung"
+
+
+def holidays(y: int) -> dict[date, dict]:
+    """Feste Feiertage: werden IMMER bespielt (auch außerhalb Di/Fr), als reiner Gruß.
+
+    Bewusst weggelassen: Karfreitag und Allerheiligen (stille Tage, kein
+    fröhlicher Post), Pfingstmontag/Ostermontag (ein Gruß am Sonntag reicht,
+    sonst zwei Grüße hintereinander).
+    """
+    ost = easter(y)
+    G = lambda label, caption, scene, headlines: {  # noqa: E731
+        "label": label, "caption": f"{label}: " + caption, "scene": scene, "headlines": headlines}
+    return {
+        date(y, 1, 1): G("Neujahr", GREETING_RULE,
+            "Wunderkerzen und Lichter über der verschneiten Mannheimer Altstadt in der Neujahrsnacht, festlich, keine lesbaren Schilder",
+            ["Frohes neues Jahr von deinem Johnson-Team.", "Ein gutes neues Jahr für dich."]),
+        ost: G("Ostern", GREETING_RULE,
+            "Frühlingstisch mit Tulpen und ein paar bemalten Ostereiern in einer hellen Wohnung, Sonnenlicht, keine Personen",
+            ["Frohe Ostern von deinem Johnson-Team.", "Schöne Ostertage für dich."]),
+        date(y, 5, 1): G("1. Mai", GREETING_RULE + " Wünsche einen schönen Feiertag, gern mit Bezug auf Frühling und Maiglöckchen.",
+            "Strauß Maiglöckchen auf einem Holztisch im Sonnenlicht, frühlingshaft, keine Personen",
+            ["Einen schönen 1. Mai für dich.", "Genieß den Feiertag."]),
+        ost + timedelta(days=39): G("Christi Himmelfahrt", GREETING_RULE + " Wünsche einen schönen Feiertag und ein entspanntes langes Wochenende.",
+            "sonniger Frühsommertag, Ausflug mit Fahrrädern an den Rheinwiesen, entspannte Stimmung, keine lesbaren Schilder",
+            ["Schönen Feiertag von deinem Johnson-Team.", "Genieß das lange Wochenende."]),
+        ost + timedelta(days=49): G("Pfingsten", GREETING_RULE,
+            "sonniger Frühsommertag am Rheinufer, Picknickdecke, entspannte Stimmung, keine lesbaren Schilder",
+            ["Schöne Pfingsten von deinem Johnson-Team.", "Genieß die Pfingsttage."]),
+        date(y, 10, 3): G("Tag der Deutschen Einheit", GREETING_RULE + " Schlicht einen schönen Feiertag wünschen, nicht politisch.",
+            "goldener Herbsttag, Spaziergang durch einen Park mit buntem Laub, ruhig, keine Fahnen, keine Schilder",
+            ["Einen schönen Feiertag für dich.", "Genieß den freien Tag."]),
+        date(y, 12, 24): G("Heiligabend", GREETING_RULE,
+            "festlicher Weihnachtsbaum mit warmen Lichtern in einer gemütlichen Wohnung, Schnee vor dem Fenster, keine Personen",
+            ["Frohe Weihnachten von deinem Johnson-Team.", "Wir wünschen dir ein schönes Fest."]),
+        date(y, 12, 25): G("1. Weihnachtsfeiertag", GREETING_RULE + " Schöne, ruhige Feiertage mit der Familie wünschen.",
+            "verschneite, stille Altstadtgasse am Weihnachtsmorgen, warm beleuchtete Fenster, keine Personen",
+            ["Schöne Feiertage für dich und deine Familie.", "Ruhige Weihnachtstage für dich."]),
+        date(y, 12, 26): G("2. Weihnachtsfeiertag", GREETING_RULE + " Schöne, ruhige Feiertage mit der Familie wünschen.",
+            "gemütliches Wohnzimmer mit Kerzen und Weihnachtsbaum, Tee auf dem Tisch, Schneefall draußen, keine Personen",
+            ["Ruhige Weihnachtstage für dich.", "Schöne Feiertage für dich und deine Familie."]),
+        date(y, 12, 31): G("Silvester", GREETING_RULE + " Danke fürs Jahr sagen, einen guten Rutsch wünschen.",
+            "Feuerwerk über dem Rhein bei Mannheim in der Silvesternacht, festlich, keine lesbaren Schilder",
+            ["Guten Rutsch von deinem Johnson-Team.", "Danke für dieses Jahr. Guten Rutsch!"]),
+    }
+
+
+def is_post_day(day: date) -> bool:
+    if day == easter(day.year) - timedelta(days=2):  # Karfreitag: stiller Tag, kein Post
+        return False
+    return day.weekday() in POST_WEEKDAYS or day in holidays(day.year)
 
 
 def _ev(key, label, anchor, before, after, posts, caption, scene, headlines,
@@ -99,24 +149,19 @@ def _events_for_year(y: int) -> list[dict]:
              "Platz für Baum und Besuch.", "Entspannt in die Feiertage.", "Leichter ins Fest.",
              "Platz schaffen, bevor die Gäste kommen.", "Ruhige Adventszeit statt Kistenchaos.",
              "Advent: Zeit für das Wesentliche."],
-            greeting={
-                "caption": "Weihnachten: " + GREETING_RULE,
-                "headlines": ["Frohe Weihnachten von deinem Johnson-Team.", "Wir wünschen dir ein schönes Fest."],
-                "scene": "festlicher Weihnachtsbaum mit warmen Lichtern in einer gemütlichen Wohnung, Schnee vor dem Fenster, keine Personen",
-            }),
+        ),
         # Dauerfeuer zwischen den Jahren bis kurz nach Neujahr.
         _ev("neujahr", "Silvester und Neujahr", date(y, 1, 1), 4, 4, None,
             "Jahreswechsel: Neustart, frischer Platz für Neues, gute Vorsätze, Danke fürs Jahr.",
             "helle, leere Wohnung am Neujahrsmorgen, Wintersonne durch große Fenster, ein paar Luftschlangen auf dem Holzboden",
             ["Neues Jahr, neuer Platz.", "Leichter ins neue Jahr starten.", "Gute Vorsätze? Wir helfen beim Ausmisten."],
-            greeting={
-                "caption": "Neujahr: " + GREETING_RULE.replace("Feiertagsgruss".upper(), "NEUJAHRSGRUSS"),
-                "headlines": ["Frohes neues Jahr von deinem Johnson-Team.", "Ein gutes neues Jahr für dich."],
-                "scene": "Wunderkerzen und Lichter über der verschneiten Mannheimer Altstadt in der Silvesternacht, festlich, keine lesbaren Schilder",
-            }),
-        _ev("januar", "Januar-Ausmistzeit", date(y, 1, 20), 13, 11, 2, jan_caption,
+        ),
+        # Clarence: Ausmistzeit früh im Januar (um den 10.-12.), nicht erst Ende Januar.
+        _ev("januar", "Januar-Ausmistzeit", date(y, 1, 11), 5, 5, 3, jan_caption,
             "klarer Wintertag, aufgeräumter Keller oder Abstellraum, ordentlich gestapelte Kartons, kühles helles Licht",
-            ["Januar ist Ausmistzeit.", "Gute Vorsätze? Wir helfen beim Ausmisten.", "Leichter ins neue Jahr starten."]),
+            (["15 % Neujahrsrabatt im Januar.", "Neues Jahr, 15 % Rabatt.", "Januar ist Ausmistzeit. Mit 15 % Rabatt."]
+             if JANUARY_OFFER else
+             ["Januar ist Ausmistzeit.", "Gute Vorsätze? Wir helfen beim Ausmisten.", "Leichter ins neue Jahr starten."])),
         _ev("valentin", "Valentinstag", date(y, 2, 14), 7, 0, 1,
             "Valentinstag: Zusammenziehen, zwei Haushalte werden ein Zuhause. Herzlich, nicht kitschig.",
             "junges Paar trägt lachend einen Karton in eine helle neue Wohnung, Wintersonne",
@@ -126,22 +171,10 @@ def _events_for_year(y: int) -> list[dict]:
             "Frühlingsanfang und Frühjahrsputz: Licht, frische Luft, Glücksgefühle, Keller und Dachboden ausmisten.",
             "geöffnete Fenster, Frühlingssonne strömt in einen leeren, frisch gefegten Raum, blühende Zweige draußen",
             ["Frühjahrsputz für Keller und Dachboden.", "Frühling: Zeit für mehr Platz.", "Licht rein, Ballast raus."]),
-        _ev("ostern", "Ostern", ost, 5, 1, 1, "Ostern.", "", [],
-            greeting={
-                "caption": "Ostern: " + GREETING_RULE,
-                "headlines": ["Frohe Ostern von deinem Johnson-Team.", "Schöne Ostertage für dich."],
-                "scene": "Frühlingstisch mit Tulpen und ein paar bemalten Ostereiern in einer hellen Wohnung, Sonnenlicht, keine Personen",
-            }),
         _ev("mai", "Mai und Frühsommer", date(y, 5, 1), 4, 7, 1,
             "Mai, Maiglöckchen, Übergang zum Sommer: Winterballast raus, Leichtigkeit, Platz zum Durchatmen.",
             "Strauß Maiglöckchen auf einer Fensterbank, dahinter eine helle, leere Wohnung, sonniger Maitag",
             ["Raus mit dem Winterballast.", "Frühling draußen, Ordnung drinnen.", "Der Mai bringt Platz zum Durchatmen."]),
-        _ev("pfingsten", "Pfingsten", ost + timedelta(days=49), 5, 1, 1, "Pfingsten.", "", [],
-            greeting={
-                "caption": "Pfingsten: " + GREETING_RULE,
-                "headlines": ["Schöne Pfingsten von deinem Johnson-Team.", "Genieß das lange Wochenende."],
-                "scene": "sonniger Frühsommertag am Rheinufer, Picknickdecke, entspannte Stimmung, keine lesbaren Schilder",
-            }),
         _ev("sommer", "Sommeranfang", date(y, 6, 21), 7, 7, 1,
             "Sommeranfang: Sonne, Spaß, Leichtigkeit, Gerümpel raus, Platz für den Sommer.",
             "sonnendurchfluteter, leerer Balkon oder Garten, Sommerlicht, Liegestuhl, Leichtigkeit",
@@ -173,29 +206,28 @@ def _slots(start: date, end: date) -> list[date]:
 
 
 def event_for(day: date) -> dict | None:
-    """Anlass für diesen Slot oder None.
+    """Anlass für diesen Tag oder None.
 
-    Rückgabe: dict mit label, caption_hint, scene, headline, greeting (bool).
+    1. Fester Feiertag -> reiner Gruß (an jedem Wochentag).
+    2. Sonst Di/Fr-Slot in einem Anlass-Fenster -> Anlass-Post.
+    Rückgabe: dict mit label, caption_hint, scene, headline, greeting, audience.
     """
-    if day.weekday() not in POST_WEEKDAYS:
+    hol = holidays(day.year).get(day)
+    if hol:
+        return {"label": hol["label"], "greeting": True, "audience": None, "caption_hint": hol["caption"],
+                "scene": hol["scene"], "headline": hol["headlines"][day.year % len(hol["headlines"])]}
+    if not is_post_day(day):
         return None
     for y in (day.year, day.year + 1, day.year - 1):
         for ev in _events_for_year(y):
-            if not (ev["start"] <= day <= ev["end"]):
+            if not (ev["start"] <= day <= ev["end"]) or not ev["headlines"]:
                 continue
-            slots = _slots(ev["start"], ev["end"])
+            slots = [s for s in _slots(ev["start"], ev["end"]) if s not in holidays(s.year)]
             by_dist = sorted(slots, key=lambda s: (abs((s - ev["anchor"]).days), s))
-            chosen = slots if ev["posts"] is None else by_dist[: ev["posts"]]
+            chosen = sorted(slots if ev["posts"] is None else by_dist[: ev["posts"]])
             if day not in chosen:
                 continue
-            g = ev["greeting"]
-            if g and day == by_dist[0]:
-                return {"label": ev["label"], "greeting": True, "audience": None, "caption_hint": g["caption"],
-                        "scene": g["scene"], "headline": g["headlines"][day.year % len(g["headlines"])]}
-            regular = [s for s in sorted(chosen) if not (g and s == by_dist[0])]
-            if not ev["headlines"]:
-                continue
-            n = regular.index(day)
+            n = chosen.index(day)
             return {"label": ev["label"], "greeting": False, "caption_hint": ev["caption"], "audience": ev["audience"],
                     "scene": ev["scene"], "headline": ev["headlines"][(n + day.year) % len(ev["headlines"])]}
     return None
@@ -212,7 +244,7 @@ if __name__ == "__main__":
 
     d = date.today()
     for _ in range(int(os.environ.get("WEEKS", "16")) * 7):
-        if d.weekday() in POST_WEEKDAYS:
+        if is_post_day(d):
             p = plan_for(d)
             if p.get("event"):
                 tag = ("GRUSS " if p["greeting"] else "ANLASS ") + p["event"] + f" ({p['audience']})"
