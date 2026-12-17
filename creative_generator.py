@@ -367,6 +367,7 @@ def generate_image(
     target_audience: str,
     post_index: int,
     output_path: Path,
+    headline: str | None = None,
 ) -> bool:
     """Generate a single image and save to output_path.
 
@@ -386,7 +387,9 @@ def generate_image(
             output_path.write_bytes(data)
             return True
 
-        from brand_overlay import apply_johnson_overlay, pick_headline
+        from brand_overlay import apply_johnson_overlay
+        if not headline:
+            raise ValueError("Johnson image needs a headline (brand_overlay.pick_headline)")
 
         for attempt in range(1, MAX_IMAGE_ATTEMPTS + 1):
             prompt = build_image_prompt(brand, platform, content_type, target_audience, post_index)
@@ -400,7 +403,6 @@ def generate_image(
             raw = output_path.with_suffix(".raw")
             raw.parent.mkdir(parents=True, exist_ok=True)
             raw.write_bytes(data)
-            headline = pick_headline(post_index, target_audience)
             apply_johnson_overlay(raw, output_path, headline)
             raw.unlink(missing_ok=True)
             print(f"[image] OK on attempt {attempt} ({IMAGE_MODEL}), headline={headline!r}")

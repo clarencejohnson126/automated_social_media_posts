@@ -73,6 +73,9 @@ from the last.**
    `brand_overlay.py` ein Onyx-Band mit geprüfter Headline (Plus Jakarta Sans) und
    dem ECHTEN Chrom-Logo. Neue Headlines nur in `JOHNSON_HEADLINES` ergänzen,
    Rechtschreibung prüfen. Posting: Di + Fr 08:00 Berlin (Hetzner-Cron).
+   **Redaktionsplan:** EINE Zielgruppe pro Woche (`autopost.WEEKLY_THEMES`),
+   Di und Fr je eine Leistung (Umzug / Entrümpelung / Haushaltsauflösung).
+   Johnson macht Entrümpelung UND Umzüge, beides muss regelmäßig vorkommen.
 
 6. **Budget discipline.** MAX 10 Gemini images per day. If you need more,
    split across days. Never shotgun 60 variants — pick the 10 best concepts.

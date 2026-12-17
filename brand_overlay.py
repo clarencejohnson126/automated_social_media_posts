@@ -37,62 +37,42 @@ SILVER = (168, 168, 168)       # --js-silver-500 #A8A8A8
 EYEBROW = "Entrümpelung · Umzug · Rhein-Neckar"
 FOOTER = "johnson-services.de"
 
-# Geprüfte Headlines je Zielgruppe (Schlüssel = ICP aus autopost.ICPS).
-# Nichts erfinden: keine Kundenzahlen, Prozente, Reaktionszeiten, Testimonials.
-# Rotation: innerhalb einer Zielgruppe der Reihe nach.
+# Geprüfte Headlines je Wochen-Zielgruppe (Schlüssel = autopost.WEEKLY_THEMES)
+# und Leistung. Nichts erfinden: keine Kundenzahlen, Prozente, Reaktionszeiten,
+# Testimonials. Pro Durchlauf der Themen-Rotation kommt die nächste Headline.
 JOHNSON_HEADLINES = {
-    "Betreuer": [
-        "Für Betreuer, die Entlastung brauchen.",
-        "Wir kümmern uns um den schweren Teil.",
-        "Haushaltsauflösung mit Respekt.",
-        "Kostenlose Besichtigung vor Ort.",
-        "Leise, ordentlich, mit Respekt.",
-        "Besenrein übergeben.",
-    ],
-    "Erbgemeinschaften": [
-        "Erinnerungen bewahren, Platz schaffen.",
-        "Haushaltsauflösung mit Respekt.",
-        "Wir räumen. Ihr atmet durch.",
-        "Besenrein übergeben.",
-        "Eine Wohnung auflösen, ohne allein zu sein.",
-        "Kostenlose Besichtigung vor Ort.",
-    ],
-    "Studenten die umziehen": [
-        "Studium vorbei? Umzug erledigt.",
-        "Umzug ohne Kartonchaos.",
-        "Neue Stadt, neuer Anfang.",
-        "Du packst aus. Wir haben eingepackt.",
-        "Weniger schleppen, mehr ankommen.",
-        "Jetzt kostenloses Angebot anfordern.",
-    ],
-    "Junge Familien die umziehen": [
-        "Neue Wohnung, neuer Anfang.",
-        "Sorgfältig verpackt. Sicher angekommen.",
-        "Mehr Zeit für das, was zählt.",
-        "Wir tragen. Ihr plant euer neues Kapitel.",
-        "Umzug ohne Kartonchaos.",
-        "Familienbetrieb aus Mannheim.",
-    ],
-    "Kinder die die Wohnung ihrer Eltern auflösen": [
-        "Die Wohnung deiner Eltern. Mit Respekt geräumt.",
-        "Aufräumen fällt schwer. Wir machen es leichter.",
-        "Erinnerungen bewahren, Platz schaffen.",
-        "Wir kümmern uns um den schweren Teil.",
-        "Leise, ordentlich, mit Respekt.",
-        "Besenrein übergeben.",
-    ],
+    "Junge Familien": {
+        "Umzug": ["Neue Wohnung, neuer Anfang.", "Wir tragen. Ihr plant euer neues Kapitel.", "Sorgfältig verpackt. Sicher angekommen."],
+        "Entrümpelung": ["Erst ausmisten, dann umziehen.", "Mehr Platz für das, was zählt.", "Keller voll? Wir schaffen Platz."],
+    },
+    "Erbengemeinschaften": {
+        "Haushaltsauflösung": ["Erinnerungen bewahren, Platz schaffen.", "Haushaltsauflösung mit Respekt.", "Wir räumen. Ihr atmet durch."],
+        "Entrümpelung": ["Besenrein übergeben.", "Ein Ansprechpartner für alle Erben.", "Kostenlose Besichtigung vor Ort."],
+    },
+    "Studenten und Azubis": {
+        "Umzug": ["Studium vorbei? Umzug erledigt.", "Neue Stadt, neuer Anfang.", "Umzug ohne Kartonchaos."],
+        "Entrümpelung": ["WG-Zimmer leer, Kopf frei.", "Weniger schleppen, mehr ankommen.", "Was nicht mit muss, nehmen wir mit."],
+    },
+    "Singles und Berufstätige": {
+        "Umzug": ["Dein Umzug, während du arbeitest.", "Du packst aus. Wir haben eingepackt.", "Feierabend statt Kartonschleppen."],
+        "Entrümpelung": ["Weniger Ballast, mehr Platz.", "Ordnung zurück, Ruhe zurück.", "Vom vollen Keller zum leeren Raum."],
+    },
+    "Senioren und Betreuer": {
+        "Umzug": ["Der Umzug ins neue Zuhause, in Ruhe.", "Sorgfältig verpackt. Sicher angekommen.", "Wir kümmern uns um den schweren Teil."],
+        "Haushaltsauflösung": ["Für Betreuer, die Entlastung brauchen.", "Leise, ordentlich, mit Respekt.", "Besenrein übergeben."],
+    },
+    "Kinder, die die Wohnung ihrer Eltern auflösen": {
+        "Haushaltsauflösung": ["Die Wohnung deiner Eltern. Mit Respekt geräumt.", "Eine Wohnung auflösen, ohne allein zu sein.", "Erinnerungen bewahren, Platz schaffen."],
+        "Entrümpelung": ["Aufräumen fällt schwer. Wir machen es leichter.", "Wir kümmern uns um den schweren Teil.", "Kostenlose Besichtigung vor Ort."],
+        "Umzug der Eltern": ["Deine Eltern ziehen um? Wir helfen.", "Kleiner wohnen, gut ankommen.", "Der Umzug deiner Eltern, in Ruhe geplant."],
+    },
 }
-_GENERAL = [
-    "Weniger Ballast, mehr Platz.",
-    "Vom vollen Keller zum leeren Raum.",
-    "Ordnung zurück, Ruhe zurück.",
-]
+_GENERAL = ["Weniger Ballast, mehr Platz.", "Vom vollen Keller zum leeren Raum.", "Ordnung zurück, Ruhe zurück."]
 
 
-def pick_headline(post_index: int, audience: str | None = None) -> str:
-    pool = JOHNSON_HEADLINES.get(audience or "", _GENERAL)
-    # Gleiche Zielgruppe kommt alle 5 Slots wieder -> innerhalb der Liste weiterdrehen.
-    return pool[((post_index - 1) // 5) % len(pool)]
+def pick_headline(audience: str, service: str, cycle: int) -> str:
+    pool = JOHNSON_HEADLINES.get(audience, {}).get(service, _GENERAL)
+    return pool[cycle % len(pool)]
 
 
 def _font(size: int, weight: str = "ExtraBold") -> ImageFont.FreeTypeFont:

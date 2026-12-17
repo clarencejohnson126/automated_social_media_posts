@@ -40,6 +40,8 @@ _FABRICATION_PATTERNS = [
     # Erfundene Einzelfälle: "Familie Müller", "Herr K.", "Frau Schmidt"
     re.compile(r"\bFamilie\s+[A-ZÄÖÜ][a-zäöüß]+"),
     re.compile(r"\b(?:Herr|Frau)\s+[A-ZÄÖÜ][a-zäöüß]*\.?"),
+    # Erfundene Zeitversprechen: "an nur einem Tag", "in 48 Stunden", "innerhalb von 2 Tagen"
+    re.compile(r"\b(?:an|in|innerhalb von)\s+(?:nur\s+)?(?:einem|zwei|drei|\d+)\s+(?:Tag|Tagen|Stunden)\b", re.IGNORECASE),
     # Künstliche Verknappung: "Nur noch 7 freie Termine"
     re.compile(r"\bnur noch\s+\d+", re.IGNORECASE),
 ]
@@ -154,6 +156,7 @@ HARTE REGEL — KEINE ERFUNDENEN REFERENZEN ODER ZAHLEN:
 - ERFINDE NIEMALS Erfahrungsjahre oder Statistiken ("seit 15 Jahren", "8 von 10", "87 %").
 - ERFINDE NIEMALS Testimonials, Bewertungen, Namen zufriedener Kunden oder Einzelfälle,
   die als real dargestellt werden.
+- ERFINDE NIEMALS Zeitversprechen ("an einem Tag", "in 48 Stunden", "wenige Tage nach Besichtigung").
 - Keine Superlative, die sich wie ein Faktencheck lesen ("der größte", "Nr. 1", "marktführend").
 - ERLAUBT sind nur belegbare, wahre Aussagen: Familienbetrieb, die Region (Rhein-Neckar /
   Rhein-Main), realistische Service-Versprechen (z.B. "besenrein übergeben") und allgemeine,

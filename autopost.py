@@ -132,6 +132,33 @@ ICPS = {
 }
 CONTENT_TYPES = ["educational", "social_proof", "pain_point", "branded", "engagement"]
 
+# Johnson-Redaktionsplan (seit 2026-12-17, Clarence): EINE Zielgruppe pro Woche.
+# Dienstag = services[0], Freitag = services[1]. Reihenfolge = Wochen-Rotation.
+# Zielgruppen ändern/ergänzen: nur hier + Headlines in brand_overlay.JOHNSON_HEADLINES.
+WEEKLY_THEMES = [
+    {"audience": "Junge Familien", "services": ["Umzug", "Entrümpelung"]},
+    {"audience": "Erbengemeinschaften", "services": ["Haushaltsauflösung", "Entrümpelung"]},
+    {"audience": "Studenten und Azubis", "services": ["Umzug", "Entrümpelung"]},
+    {"audience": "Senioren und Betreuer", "services": ["Umzug", "Haushaltsauflösung"]},
+    {"audience": "Singles und Berufstätige", "services": ["Umzug", "Entrümpelung"]},
+    {"audience": "Kinder, die die Wohnung ihrer Eltern auflösen", "services": ["Umzug der Eltern", "Haushaltsauflösung"]},
+]
+
+
+def plan_for(today: date) -> dict:
+    """Thema dieses Slots: Zielgruppe der Woche + Leistung (Di/Fr)."""
+    weeks = (today - SLOT_REF_TUESDAY).days // 7
+    theme = WEEKLY_THEMES[weeks % len(WEEKLY_THEMES)]
+    slot = 1 if today.weekday() >= 4 else 0
+    service = theme["services"][slot]
+    return {
+        "audience": theme["audience"],
+        "service": service,
+        "cycle": weeks // len(WEEKLY_THEMES),
+        # Text für Caption- und Bild-Prompts
+        "prompt_audience": f"{theme['audience']} (Thema dieses Posts: {service})",
+    }
+
 
 def get_page_token(page_id: str) -> str:
     """Return a page-scoped token. Falls back to TOKEN if the exchange is denied
@@ -244,10 +271,17 @@ def main() -> None:
         print(f"[{BRAND}] No prior posts found — proceeding.")
 
     post_index = slot_index(date.today())
-    icps = ICPS[BRAND]
-    audience = icps[(post_index - 1) % len(icps)]
     content_type = CONTENT_TYPES[(post_index - 1) % len(CONTENT_TYPES)]
-    print(f"[{BRAND}] post_index={post_index} audience={audience!r} content={content_type!r}")
+    headline = None
+    if BRAND == "johnson-services":
+        from brand_overlay import pick_headline
+        plan = plan_for(date.today())
+        audience = plan["prompt_audience"]
+        headline = pick_headline(plan["audience"], plan["service"], plan["cycle"])
+    else:
+        icps = ICPS[BRAND]
+        audience = icps[(post_index - 1) % len(icps)]
+    print(f"[{BRAND}] post_index={post_index} audience={audience!r} content={content_type!r} headline={headline!r}")
 
     with tempfile.TemporaryDirectory() as tmp:
         img = Path(tmp) / "post.jpg"
@@ -259,6 +293,7 @@ def main() -> None:
             target_audience=audience,
             post_index=post_index,
             output_path=img,
+            headline=headline,
         )
         if not ok or not img.exists() or img.stat().st_size == 0:
             raise RuntimeError("image generation failed (Gemini returned no usable image)")
@@ -292,13 +327,17 @@ def main() -> None:
 def dry_run() -> None:
     """Erzeugt Bild + Captions nach ./preview/, ohne zu posten oder zu benachrichtigen."""
     post_index = int(os.environ.get("DRY_RUN_INDEX") or slot_index(date.today()))
-    icps = ICPS[BRAND]
-    audience = icps[(post_index - 1) % len(icps)]
+    day = date.fromisoformat(os.environ["DRY_RUN_DATE"]) if os.environ.get("DRY_RUN_DATE") else date.today()
+    plan = plan_for(day)
+    from brand_overlay import pick_headline
+    audience = plan["prompt_audience"]
+    headline = pick_headline(plan["audience"], plan["service"], plan["cycle"])
     content_type = CONTENT_TYPES[(post_index - 1) % len(CONTENT_TYPES)]
     out = Path(__file__).resolve().parent / "preview"
     img = out / f"{BRAND}-{post_index}.jpg"
     print(f"[DRY-RUN] post_index={post_index} audience={audience!r} content={content_type!r}")
-    if not generate_image(BRAND, "ig", content_type, audience, post_index, img):
+    print(f"[DRY-RUN] headline={headline!r}")
+    if not generate_image(BRAND, "ig", content_type, audience, post_index, img, headline=headline):
         raise RuntimeError("image generation failed")
     cap = write_caption_retry(BRAND, "ig", content_type, audience, post_index)
     (out / f"{BRAND}-{post_index}.txt").write_text(cap)
