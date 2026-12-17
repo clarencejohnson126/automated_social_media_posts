@@ -37,7 +37,7 @@ def black_friday(year: int) -> date:
 BLACK_FRIDAY_OFFER: str | None = "20 % Black-Friday-Rabatt"  # Clarence, 2026-12-17
 
 # Echtes Angebot von Clarence, sonst None (dann wird kein Rabatt erwähnt).
-JANUARY_OFFER: str | None = "15 % Neujahrsrabatt im Januar"  # Clarence, 2026-12-17
+JANUARY_OFFER: str | None = "15 % Neujahrsrabatt, gültig bis 31. Januar"  # Clarence, 2026-12-17
 
 
 def easter(year: int) -> date:
