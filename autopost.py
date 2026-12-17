@@ -28,9 +28,11 @@ import requests
 from caption_writer import write_caption
 from creative_generator import generate_image
 
-BRAND = sys.argv[1] if len(sys.argv) > 1 else None
+DRY_RUN = "--dry-run" in sys.argv
+_args = [a for a in sys.argv[1:] if not a.startswith("--")]
+BRAND = _args[0] if _args else None
 if BRAND not in ("rebelz-ai", "johnson-services"):
-    print("Usage: python autopost.py <rebelz-ai|johnson-services>")
+    print("Usage: python autopost.py <rebelz-ai|johnson-services> [--dry-run]")
     sys.exit(2)
 
 BRAND_UPPER = "REBELZ" if BRAND == "rebelz-ai" else "JOHNSON"
@@ -43,19 +45,23 @@ if not (TOKEN and PAGE_ID and IG_ID):
     sys.exit(1)
 
 GRAPH = "https://graph.facebook.com/v21.0"
-MIN_HOURS_BETWEEN_POSTS = 30  # every-2-days cadence that tolerates any post-time-of-day vs fixed daily cron
+# Taktung macht der Hetzner-Wrapper (Cron Di + Fr 08:00 Berlin). Das hier ist
+# nur ein Sicherheitsnetz gegen Doppelposts am selben Tag.
+MIN_HOURS_BETWEEN_POSTS = 30
 
 BRIDGE_AUTH = "bf71c2011c1405018890ad934d2b6d3e16da728761dd1aaf6a38e42835a7da4d"
 WHATSAPP_RECIPIENT = "+491621811123"
 TELEGRAM_CHAT = "1051747418"
 
+# Läuft auf dem Hetzner-VPS -> Bridge über localhost. Lokal per Env BRIDGE_HOST überschreiben.
+BRIDGE_HOST = os.environ.get("BRIDGE_HOST", "localhost")
 WHATSAPP_IMAGE_ENDPOINTS = [
-    "http://91.98.147.211:9090/send/whatsapp-image",
-    "http://91.98.147.211:80/send/whatsapp-image",
+    f"http://{BRIDGE_HOST}:9090/send/whatsapp-image",
+    f"http://{BRIDGE_HOST}:80/send/whatsapp-image",
 ]
 TELEGRAM_ENDPOINTS = [
-    "http://91.98.147.211:9090/send/telegram",
-    "http://91.98.147.211:80/send/telegram",
+    f"http://{BRIDGE_HOST}:9090/send/telegram",
+    f"http://{BRIDGE_HOST}:80/send/telegram",
 ]
 
 STATUS_IMAGE_PROMPTS = {
@@ -91,6 +97,25 @@ def notify(text: str, kind: str = "success") -> None:
 
 # Fixed reference date so post_index is stable across runs.
 POST_INDEX_REF_DATE = date(2026, 4, 22)
+# Ab 2026-12-17: Posting Di + Fr. Index zählt die Slots ab diesem Dienstag.
+SLOT_REF_TUESDAY = date(2026, 12, 15)
+SLOT_INDEX_OFFSET = 121  # letzter alter Index war 120
+
+
+def slot_index(today: date) -> int:
+    """Fortlaufender Index für Di/Fr-Slots (Fr = +1, andere Tage zählen zum letzten Slot)."""
+    weeks = (today - SLOT_REF_TUESDAY).days // 7
+    return SLOT_INDEX_OFFSET + weeks * 2 + (1 if today.weekday() >= 4 else 0)
+
+
+def write_caption_retry(*args, attempts: int = 4) -> str:
+    for i in range(1, attempts + 1):
+        try:
+            return write_caption(*args)
+        except ValueError as e:
+            print(f"[{BRAND}] caption rejected ({i}/{attempts}): {e}")
+            if i == attempts:
+                raise
 
 ICPS = {
     "rebelz-ai": [
@@ -154,7 +179,7 @@ def publish_fb(page_token: str, image_path: Path, caption: str) -> dict:
     with open(image_path, "rb") as f:
         r = requests.post(
             f"{GRAPH}/{PAGE_ID}/photos",
-            files={"source": (image_path.name, f, "image/png")},
+            files={"source": (image_path.name, f, "image/jpeg")},
             data={"message": caption, "access_token": page_token},
             timeout=120,
         )
@@ -167,7 +192,7 @@ def publish_ig(page_token: str, image_path: Path, caption: str) -> dict:
     with open(image_path, "rb") as f:
         r = requests.post(
             f"{GRAPH}/{PAGE_ID}/photos",
-            files={"source": (image_path.name, f, "image/png")},
+            files={"source": (image_path.name, f, "image/jpeg")},
             data={"published": "false", "access_token": page_token},
             timeout=120,
         )
@@ -201,6 +226,8 @@ def publish_ig(page_token: str, image_path: Path, caption: str) -> dict:
 
 
 def main() -> None:
+    if DRY_RUN:
+        return dry_run()
     last = last_post_ts()
     now = datetime.now(timezone.utc)
     if last is not None:
@@ -216,15 +243,14 @@ def main() -> None:
     else:
         print(f"[{BRAND}] No prior posts found — proceeding.")
 
-    days = (date.today() - POST_INDEX_REF_DATE).days
-    post_index = max(1, (days // 2) + 1)
+    post_index = slot_index(date.today())
     icps = ICPS[BRAND]
     audience = icps[(post_index - 1) % len(icps)]
     content_type = CONTENT_TYPES[(post_index - 1) % len(CONTENT_TYPES)]
     print(f"[{BRAND}] post_index={post_index} audience={audience!r} content={content_type!r}")
 
     with tempfile.TemporaryDirectory() as tmp:
-        img = Path(tmp) / "post.png"
+        img = Path(tmp) / "post.jpg"
         print(f"[{BRAND}] Generating image via Gemini...")
         ok = generate_image(
             brand=BRAND,
@@ -239,8 +265,8 @@ def main() -> None:
         print(f"[{BRAND}] Image OK ({img.stat().st_size} bytes)")
 
         print(f"[{BRAND}] Generating captions...")
-        fb_caption = write_caption(BRAND, "fb", content_type, audience, post_index)
-        ig_caption = write_caption(BRAND, "ig", content_type, audience, post_index)
+        fb_caption = write_caption_retry(BRAND, "fb", content_type, audience, post_index)
+        ig_caption = write_caption_retry(BRAND, "ig", content_type, audience, post_index)
         print(f"[{BRAND}] Captions OK ({len(fb_caption)} fb, {len(ig_caption)} ig chars)")
 
         page_token = get_page_token(PAGE_ID)
@@ -263,7 +289,26 @@ def main() -> None:
     )
 
 
+def dry_run() -> None:
+    """Erzeugt Bild + Captions nach ./preview/, ohne zu posten oder zu benachrichtigen."""
+    post_index = int(os.environ.get("DRY_RUN_INDEX") or slot_index(date.today()))
+    icps = ICPS[BRAND]
+    audience = icps[(post_index - 1) % len(icps)]
+    content_type = CONTENT_TYPES[(post_index - 1) % len(CONTENT_TYPES)]
+    out = Path(__file__).resolve().parent / "preview"
+    img = out / f"{BRAND}-{post_index}.jpg"
+    print(f"[DRY-RUN] post_index={post_index} audience={audience!r} content={content_type!r}")
+    if not generate_image(BRAND, "ig", content_type, audience, post_index, img):
+        raise RuntimeError("image generation failed")
+    cap = write_caption_retry(BRAND, "ig", content_type, audience, post_index)
+    (out / f"{BRAND}-{post_index}.txt").write_text(cap)
+    print(f"[DRY-RUN] image: {img}\n\n{cap}")
+
+
 if __name__ == "__main__":
+    if DRY_RUN:
+        main()
+        sys.exit(0)
     try:
         main()
     except BaseException as e:

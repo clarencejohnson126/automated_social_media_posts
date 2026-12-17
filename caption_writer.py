@@ -10,60 +10,133 @@ Rewritten 2026-04-11 after Clarence's feedback:
 See CLAUDE.md in this directory for the full rules.
 """
 
+import os
+import re
 import time
 from google import genai
 from config import BRANDS, GEMINI_API_KEY
+
+
+# Patterns that almost always signal a FABRICATED reference/stat. These are
+# misleading advertising (UWG) and a tax-audit liability — so we hard-block
+# them and force a regeneration. Operational numbers ("in 2 Tagen", "2 Teams")
+# are deliberately NOT matched.
+_FABRICATION_PATTERNS = [
+    # "über 80 Familien", "mehr als 147 Kunden", "rund 200 Aufträge", "100 Haushalte"
+    re.compile(
+        r"\b(?:über|mehr als|rund|ca\.?|fast|knapp|bereits|schon)?\s*\d+\s*"
+        r"(?:zufriedene\s+)?"
+        r"(?:kunden|familien|haushalte|aufträge|auftraege|projekte|wohnungen|"
+        r"umzüge|umzuege|entrümpelungen|entruempelungen|kundinnen|mandanten)\b",
+        re.IGNORECASE,
+    ),
+    # Percentage / statistic claims: "87 %", "8 von 10", "9 von zehn"
+    re.compile(r"\b\d+\s?(?:%|prozent\b)", re.IGNORECASE),
+    re.compile(r"\b\d+\s+von\s+\d+\b", re.IGNORECASE),
+    # Fabricated tenure: "seit 15 Jahren", "20 Jahre Erfahrung" (a real founding
+    # year like "seit 2011" has 4 digits and is allowed).
+    re.compile(r"\bseit\s+\d{1,3}\s+jahren?\b", re.IGNORECASE),
+    re.compile(r"\b\d{1,3}\s+jahre?n?\s+erfahrung\b", re.IGNORECASE),
+    # Erfundene Einzelfälle: "Familie Müller", "Herr K.", "Frau Schmidt"
+    re.compile(r"\bFamilie\s+[A-ZÄÖÜ][a-zäöüß]+"),
+    re.compile(r"\b(?:Herr|Frau)\s+[A-ZÄÖÜ][a-zäöüß]*\.?"),
+    # Künstliche Verknappung: "Nur noch 7 freie Termine"
+    re.compile(r"\bnur noch\s+\d+", re.IGNORECASE),
+]
+
+# Johnson spricht laut Design-System NUR du/ihr. Großgeschriebenes "Ihr" am
+# Satzanfang ist mehrdeutig und wird daher nicht geprüft; Sie/Ihnen/Ihre schon.
+_SIE_FORM = re.compile(r"\b(?:Sie|Ihnen|Ihrem|Ihren|Ihrer|Ihres)\b")
+
+
+def _check_du_form(caption: str) -> None:
+    m = _SIE_FORM.search(caption)
+    if m:
+        raise ValueError(f"Johnson caption uses Sie-Form ({m.group(0)!r}): {caption[:200]}")
+
+
+def _check_no_fabrication(caption: str) -> None:
+    """Raise ValueError if the caption contains an invented reference/stat."""
+    for pattern in _FABRICATION_PATTERNS:
+        match = pattern.search(caption)
+        if match:
+            raise ValueError(
+                f"Caption contains a likely FABRICATED reference/stat "
+                f"({match.group(0)!r}) — invented customer counts, tenure or "
+                f"statistics are forbidden: {caption[:200]}"
+            )
+
+
+CAPTION_MODEL = os.getenv("GEMINI_CAPTION_MODEL", "gemini-3.5-flash")
+
+
+def _proofread(client, text: str) -> str:
+    """Zweiter Durchlauf: nur Rechtschreibung/Grammatik korrigieren, Inhalt unverändert."""
+    resp = client.models.generate_content(
+        model=CAPTION_MODEL,
+        contents=(
+            "Korrigiere in folgendem deutschen Social-Media-Text AUSSCHLIESSLICH "
+            "Rechtschreib-, Grammatik- und Zeichensetzungsfehler sowie zusammengeschriebene "
+            "Wörter. Ändere sonst nichts (Inhalt, Emojis, Hashtags, Zeilenumbrüche bleiben). "
+            "Gib nur den korrigierten Text zurück.\n\n" + text
+        ),
+    )
+    fixed = (resp.text or "").strip()
+    return fixed if fixed and abs(len(fixed) - len(text)) < 0.2 * len(text) else text
 
 
 def _get_client():
     return genai.Client(api_key=GEMINI_API_KEY)
 
 
+# WICHTIG: Kein Hook darf erfundene Zahlen, Statistiken, Kundenmengen oder
+# Erfahrungsjahre behaupten. Die Beispiele unten sind bewusst zahlenfrei bzw.
+# nutzen nur ehrliche, belegbare Aussagen. Siehe NO_FABRICATION_BLOCK.
 HOOK_FORMULAS = [
     {
         "id": "curiosity",
         "label": "Neugier-Hook",
-        "example": "Wussten Sie, dass 8 von 10 Haushaltsauflösungen zu teuer bezahlt werden?",
+        "example": "Das Schwierigste an einer Haushaltsauflösung ist selten das Tragen.",
     },
     {
         "id": "story_moment",
-        "label": "Story-/Moment-Hook",
-        "example": "Letzte Woche in Heidelberg: Herr K. hatte 14 Tage, um die Wohnung seiner Mutter zu räumen.",
+        "label": "Story-/Moment-Hook (allgemein, kein erfundener Einzelfall)",
+        "example": "Manche Wohnung soll in zwei Wochen leer sein — und niemand weiß, wo anfangen.",
     },
     {
         "id": "contrarian",
         "label": "Contrarian-Hook",
-        "example": "Entrümpelung muss nicht 3 Wochen dauern. Hier ist, warum.",
+        "example": "Entrümpelung muss nicht wochenlang dauern. Hier ist, warum.",
     },
     {
-        "id": "shock_stat",
-        "label": "Schock-Statistik",
-        "example": "87 % der Erbgemeinschaften streiten wegen Kleinigkeiten. So vermeiden Sie das.",
+        "id": "value_klartext",
+        "label": "Klartext / ehrliche Ansage",
+        "example": "Klartext: Eine Wohnungsauflösung muss weder teuer noch chaotisch sein.",
     },
     {
         "id": "before_after",
         "label": "Vorher-/Nachher",
-        "example": "Vorher: 4 volle Räume. Nachher: leer, gewischt, schlüsselfertig. In 2 Tagen.",
+        "example": "Vorher: volle Räume. Nachher: leer, gewischt, schlüsselfertig.",
     },
     {
         "id": "direct_question",
         "label": "Direkte Frage",
-        "example": "Haben Sie schon einmal einen Umzug zwischen zwei Klausuren geplant?",
+        "example": "Schon mal einen Umzug zwischen zwei Klausuren geplant?",
     },
     {
         "id": "personal_bts",
-        "label": "Persönlich / Behind-the-Scenes",
-        "example": "Gestern in Mannheim-Neckarau: 80 Kartons, 2 Teams, ein erleichtertes Lächeln.",
+        "label": "Persönlich / Behind-the-Scenes (Arbeitsweise, keine erfundenen Kennzahlen)",
+        "example": "Wie wir eine Wohnung anpacken: erst sortieren, dann räumen, dann besenrein übergeben.",
     },
     {
         "id": "scarcity",
-        "label": "Knappheit / Dringlichkeit",
-        "example": "Nur noch 3 Termine im Mai für Erbgemeinschaften im Rhein-Neckar-Raum.",
+        "label": "Knappheit / Dringlichkeit (nur wenn real, sonst weglassen)",
+        "example": "Gerade in den Sommermonaten sind Termine schnell vergeben — früh anfragen lohnt sich.",
     },
     {
-        "id": "social_proof",
-        "label": "Sozialer Beweis",
-        "example": "147 zufriedene Kunden in Mannheim. Das neueste Feedback:",
+        "id": "empathy",
+        "label": "Empathie / Verständnis (ersetzt erfundenen 'Sozialen Beweis')",
+        "example": "Eine Wohnung aufzulösen ist nie nur Arbeit — es hängen Erinnerungen daran.",
     },
     {
         "id": "myth_bust",
@@ -71,6 +144,22 @@ HOOK_FORMULAS = [
         "example": "Mythos: Entrümpelung ist Männerarbeit. Realität: Unser Team ist gemischt.",
     },
 ]
+
+# HARTE ANTI-FABRIKATIONS-REGEL — gilt für JEDE Caption, beide Marken.
+# Grund: erfundene Referenzen (z.B. "über 80 Familien geholfen", "147 Kunden")
+# sind irreführende Werbung (UWG) und ein echtes Risiko bei einer Steuerprüfung.
+NO_FABRICATION_BLOCK = """
+HARTE REGEL — KEINE ERFUNDENEN REFERENZEN ODER ZAHLEN:
+- ERFINDE NIEMALS Kundenzahlen ("über 80 Familien", "147 Kunden", "hunderte Aufträge").
+- ERFINDE NIEMALS Erfahrungsjahre oder Statistiken ("seit 15 Jahren", "8 von 10", "87 %").
+- ERFINDE NIEMALS Testimonials, Bewertungen, Namen zufriedener Kunden oder Einzelfälle,
+  die als real dargestellt werden.
+- Keine Superlative, die sich wie ein Faktencheck lesen ("der größte", "Nr. 1", "marktführend").
+- ERLAUBT sind nur belegbare, wahre Aussagen: Familienbetrieb, die Region (Rhein-Neckar /
+  Rhein-Main), realistische Service-Versprechen (z.B. "besenrein übergeben") und allgemeine,
+  nicht-numerische Beschreibungen der Arbeitsweise.
+- Im Zweifel: Referenz/Zahl WEGLASSEN. Lieber ehrlich und vage als beeindruckend und gelogen.
+"""
 
 
 # Cities we actually serve — used to enforce regional specificity
@@ -120,15 +209,19 @@ HARTE REGEL — REGIONALE VERANKERUNG (Johnson Services):
   {', '.join(JOHNSON_CITY_WHITELIST)}
 - VERBOTEN — diese Städte darfst du NICHT nennen (außerhalb unserer Region):
   {', '.join(JOHNSON_CITY_BLACKLIST)}
-- Füge eine kurze Standortzeile ein, z.B. '📍 Wir sind im Rhein-Neckar-Raum für Sie da (Mannheim, Heidelberg, Ludwigshafen).'
-- Für fiktive Beispiele/Social Proof: nutze realistische deutsche Vornamen + eine Stadt aus der Whitelist.
+- Füge eine kurze Standortzeile ein, z.B. '📍 Wir sind im Rhein-Neckar-Raum für dich da (Mannheim, Heidelberg, Ludwigshafen).'
+- KEINE erfundenen Beispielkunden, Namen oder Testimonials. Wenn ein Szenario beschrieben
+  wird, klar allgemein/hypothetisch halten ("Wenn eine Wohnung in zwei Wochen leer sein soll...")
+  und NICHT als realen Einzelfall mit Namen und Kundenzahl ausgeben.
 """
         cta_block = """
-CTA: johnson-services.de oder 'Schreiben Sie uns'.
+CTA: 'Jetzt kostenloses Angebot anfordern: johnson-services.de'
 """
         voice_block = (
-            "Tonalität: Empathisch, vertrauenswürdig. "
-            + ("Nutze Du-Form (Instagram ist informeller)." if platform == "ig" else "Nutze Sie-Form (Facebook hat ältere Demo).")
+            "Tonalität: warm-professionell, ruhig, verlässlich, kurze Sätze. "
+            "ANREDE: IMMER du (Einzelperson) bzw. ihr (Familien). NIEMALS 'Sie', "
+            "'Ihnen', 'Ihre'. Keine Gedankenstriche (— oder ' - '), nutze Komma, Punkt oder Doppelpunkt. "
+            "Keine Emojis in der ersten Zeile."
         )
         hashtag_hint = (
             "Hashtags (3–5): Mische Service-Tags (#Entrümpelung #Haushaltsauflösung #Umzug), "
@@ -158,12 +251,14 @@ Beispiel derselben Formel: "{hook['example']}"
 Wichtig: Nicht das Beispiel kopieren — eigene Variante für diese Zielgruppe schreiben.
 
 {region_block}
+{NO_FABRICATION_BLOCK}
 {voice_block}
 
 Struktur:
 1. Hook-Satz (nach der vorgegebenen Formel)
 2. 2–4 Sätze Body: Situation malen, empathisch sein ODER Wert rüberbringen
-3. Ein konkretes Detail: eine Zahl, ein Zeitraum, ein Ortsbezug
+3. Ein konkretes, EHRLICHES Detail: ein realistischer Zeitraum oder ein Ortsbezug.
+   KEINE erfundenen Kundenzahlen, Erfahrungsjahre oder Statistiken.
 4. Standort-Zeile mit 📍 Emoji (nur Johnson)
 5. CTA-Zeile mit 👉 Emoji
 6. Eine Leerzeile
@@ -176,20 +271,29 @@ Harte Regeln:
 - KEIN einziges englisches Wort (auch nicht in Hashtags)
 - Max 150 Wörter für Instagram, 200 für Facebook
 - Keine generische Floskel am Anfang — die Hook-Formel ist Pflicht
+- KEINE erfundenen Referenzen, Kundenzahlen, Erfahrungsjahre, Statistiken oder
+  Testimonials (siehe Anti-Fabrikations-Regel oben). Im Zweifel weglassen.
 
 Gib NUR den fertigen Post-Text zurück, keine Erklärungen, kein Kommentar."""
 
     client = _get_client()
     response = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model=CAPTION_MODEL,
         contents=prompt,
     )
 
-    caption = response.text.strip()
+    caption = _proofread(client, response.text.strip())
+
+    # Anti-fabrication guard — applies to BOTH brands. Invented customer
+    # counts / tenure / statistics get rejected so the retry loop regenerates.
+    _check_no_fabrication(caption)
 
     # Post-validation for Johnson — if no whitelist city was mentioned OR a
     # blacklist city leaked in, raise so the caller can retry.
     if brand == "johnson-services":
+        _check_du_form(caption)
+        if "—" in caption or " - " in caption:
+            raise ValueError(f"Johnson caption contains dashes: {caption[:200]}")
         has_whitelist_city = any(c in caption for c in JOHNSON_CITY_WHITELIST)
         has_region_name = "Rhein-Neckar" in caption or "Rhein-Main" in caption
         if not has_whitelist_city or not has_region_name:

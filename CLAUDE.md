@@ -19,6 +19,19 @@ from the last.**
 
 ## IRON RULES (never break)
 
+0. **NIEMALS Referenzen, Zahlen oder Statistiken erfinden.** (Hinzugefügt
+   2026-06-02 nach Clarence' Feedback.) Keine erfundenen Kundenzahlen ("über
+   80 Familien", "147 Kunden"), keine erfundenen Erfahrungsjahre ("seit 15
+   Jahren"), keine erfundenen Prozent-/"X von Y"-Statistiken, keine erfundenen
+   Testimonials oder benannten Einzelfälle, die als real dargestellt werden.
+   Das ist irreführende Werbung (UWG) UND ein Risiko bei einer Steuerprüfung.
+   **Erlaubt** sind nur belegbare, wahre Aussagen: Familienbetrieb, Region
+   (Rhein-Neckar / Rhein-Main), realistische Service-Versprechen ("besenrein
+   übergeben") und nicht-numerische Beschreibungen der Arbeitsweise. Im Zweifel
+   WEGLASSEN. Der `_check_no_fabrication`-Guard in `caption_writer.py` erzwingt
+   das und wirft bei Verstößen einen Retry — verlasse dich aber nicht darauf,
+   schreibe von vornherein ehrlich.
+
 1. **Visual diversity within a batch is non-negotiable.** No two posts in the
    same batch may use the same scene, the same characters, the same location
    type, the same composition, or the same treatment. If you're about to
@@ -49,9 +62,17 @@ from the last.**
      Maler, Fliesenleger
 
 5. **German only.** Zero English words in any caption, image text, or
-   hashtag. Address construction trades by name, formal Ihr-Form for Rebelz,
-   Du-Form for Johnson Instagram (warmer), Sie-Form for Johnson Facebook
-   (older demo).
+   hashtag. Address construction trades by name, formal Ihr-Form for Rebelz.
+   **Johnson: IMMER du/ihr auf ALLEN Plattformen** (Claude-Design-System
+   `johnson-services-design`, seit 2026-12-17). Nie Sie/Ihnen. Guard in
+   `caption_writer._check_du_form`.
+
+8. **Johnson-Bilder: KI malt NIE Text oder Logo.** (2026-12-17) Nano Banana 2
+   (`gemini-3.1-flash-image`, Env `GEMINI_IMAGE_MODEL`) liefert nur ein textfreies
+   Foto, ein Vision-Check verwirft Bilder mit Text/Logo (max. 3 Versuche), dann setzt
+   `brand_overlay.py` ein Onyx-Band mit geprüfter Headline (Plus Jakarta Sans) und
+   dem ECHTEN Chrom-Logo. Neue Headlines nur in `JOHNSON_HEADLINES` ergänzen,
+   Rechtschreibung prüfen. Posting: Di + Fr 08:00 Berlin (Hetzner-Cron).
 
 6. **Budget discipline.** MAX 10 Gemini images per day. If you need more,
    split across days. Never shotgun 60 variants — pick the 10 best concepts.
@@ -66,17 +87,20 @@ Every caption has a hook (first line / first 5 words). Posts in the same
 batch must use DIFFERENT hook formulas. Here are the 10 proven categories —
 tag each caption with which one it's using to prevent accidental repetition:
 
+**Achtung:** Keiner dieser Hooks darf erfundene Zahlen/Statistiken behaupten
+(siehe Iron Rule 0). Die Beispiele unten sind bewusst zahlenfrei bzw. ehrlich.
+
 | # | Formula | German example |
 |---|---------|----------------|
-| 1 | Curiosity | "Wussten Sie, dass 8 von 10 Haushaltsauflösungen zu teuer bezahlt werden?" |
-| 2 | Story/Moment | "Letzte Woche in Heidelberg: Herr K. hatte 14 Tage, um die Wohnung seiner Mutter zu räumen." |
-| 3 | Contrarian | "Entrümpelung muss nicht 3 Wochen dauern. Hier ist, warum." |
-| 4 | Shock stat | "87 % der Erbgemeinschaften streiten wegen Kleinigkeiten. So vermeiden Sie das." |
-| 5 | Vorher/Nachher | "Vorher: 4 volle Räume. Nachher: leer, gewischt, schlüsselfertig. In 2 Tagen." |
+| 1 | Curiosity | "Das Schwierigste an einer Haushaltsauflösung ist selten das Tragen." |
+| 2 | Story/Moment (allgemein, kein erfundener Einzelfall) | "Manche Wohnung soll in zwei Wochen leer sein — und niemand weiß, wo anfangen." |
+| 3 | Contrarian | "Entrümpelung muss nicht wochenlang dauern. Hier ist, warum." |
+| 4 | Klartext / ehrliche Ansage (ersetzt 'Shock stat') | "Klartext: Eine Wohnungsauflösung muss weder teuer noch chaotisch sein." |
+| 5 | Vorher/Nachher | "Vorher: volle Räume. Nachher: leer, gewischt, schlüsselfertig." |
 | 6 | Direct question | "Haben Sie schon einmal einen Umzug zwischen zwei Klausuren geplant?" |
-| 7 | Personal/BTS | "Gestern in Mannheim-Neckarau: 80 Kartons, 2 Teams, ein erleichtertes Lächeln." |
-| 8 | Scarcity | "Nur noch 3 Termine im Mai für Erbgemeinschaften im Rhein-Neckar-Raum." |
-| 9 | Social proof | "147 zufriedene Kunden in Mannheim. Das neueste Feedback:" |
+| 7 | Personal/BTS (Arbeitsweise, keine Kennzahlen) | "Wie wir eine Wohnung anpacken: erst sortieren, dann räumen, dann besenrein übergeben." |
+| 8 | Scarcity (nur wenn real) | "Gerade in den Sommermonaten sind Termine schnell vergeben — früh anfragen lohnt sich." |
+| 9 | Empathie (ersetzt 'Social proof') | "Eine Wohnung aufzulösen ist nie nur Arbeit — es hängen Erinnerungen daran." |
 | 10 | Myth-bust | "Mythos: Entrümpelung ist Männerarbeit. Realität: Unser Team ist gemischt." |
 
 ## Visual scene categories — rotate within a batch
@@ -112,7 +136,7 @@ Every Johnson caption follows this skeleton (with a different hook formula each 
 
 [2–4 sentences of body: paint the situation, empathize, or drop the value]
 
-[Concrete proof or specific detail — a number, a timeframe, a location]
+[Ein ehrliches, konkretes Detail — ein realistischer Zeitraum oder ein Ortsbezug. KEINE erfundenen Kundenzahlen/Statistiken/Testimonials.]
 
 📍 Wir sind für Sie da im [Rhein-Neckar | Rhein-Main | Rhein-Neckar und Rhein-Main] Raum — [name 1–3 real cities from the whitelist].
 
@@ -131,7 +155,7 @@ Region tags to use: `#Mannheim`, `#Heidelberg`, `#RheinNeckar`, `#Ludwigshafen`,
 
 [Pain point → consequence → better way, 2–4 sentences, formal Ihr-Form]
 
-[Concrete Rebelz AI benefit — hours saved, fewer errors, a specific feature]
+[Konkreter Rebelz-AI-Nutzen — eine echte Funktion, weniger Fehler, gesparte Zeit. KEINE erfundenen Kennzahlen ("spart 10 Stunden/Woche"), wenn nicht belegbar.]
 
 👉 Kostenloses Erstgespräch: rebelzai.com
 
@@ -148,6 +172,8 @@ Before committing any new batch to git, walk through this list:
 - [ ] Every Johnson caption mentions Rhein-Neckar or Rhein-Main explicitly
 - [ ] Every Johnson caption names at least one city from the whitelist
 - [ ] Zero invalid cities anywhere (grep for Köln/Berlin/Hamburg/München)
+- [ ] ZERO erfundene Referenzen/Zahlen: keine Kundenzahlen, Erfahrungsjahre,
+  Prozent-/"X von Y"-Statistiken oder benannte Testimonials (Iron Rule 0)
 - [ ] Zero English words anywhere (grep for obvious English tokens)
 - [ ] No "young female caregiver + elderly woman in living room" scene
 - [ ] Each image has a clearly different composition (top-down vs side, macro
