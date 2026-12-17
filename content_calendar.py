@@ -25,6 +25,17 @@ from datetime import date, timedelta
 
 POST_WEEKDAYS = (1, 4)  # Di, Fr
 
+def black_friday(year: int) -> date:
+    """Freitag nach dem 4. Donnerstag im November."""
+    d = date(year, 11, 1)
+    first_thu = d + timedelta(days=(3 - d.weekday()) % 7)
+    return first_thu + timedelta(weeks=3, days=1)
+
+
+# Black-Friday-Angebot (Clarence muss es festlegen). Solange None, läuft die
+# Black Week OHNE Posts, weil ein Black-Friday-Post ohne echtes Angebot leer wirkt.
+BLACK_FRIDAY_OFFER: str | None = None
+
 # Echtes Angebot von Clarence, sonst None (dann wird kein Rabatt erwähnt).
 JANUARY_OFFER: str | None = "15 % Neujahrsrabatt im Januar"  # Clarence, 2026-12-17
 
@@ -138,6 +149,15 @@ def _events_for_year(y: int) -> list[dict]:
         "Gute Vorsätze, ausmisten, leichter ins neue Jahr. KEINEN Rabatt und keinen Preis erwähnen."
     )
     return [
+        # Black Week (Mo vor Black Friday bis Cyber Monday): Dauerfeuer, nur mit echtem Angebot.
+        *([_ev("blackfriday", "Black Week", black_friday(y), 7, 3, None,
+            f"Black Week Aktion: {BLACK_FRIDAY_OFFER}. Nenne das Angebot genau so, nichts dazu erfinden, "
+            "keine Gültigkeitsdauer erfinden. Jetzt Termin sichern, bevor die Weihnachtszeit voll wird.",
+            "dunkler Spätherbstabend, Team lädt Möbel in einen weißen Transporter vor einem beleuchteten Altbau, Regen glänzt auf dem Pflaster",
+            [f"Black Week: {BLACK_FRIDAY_OFFER.split(' ')[0]} {BLACK_FRIDAY_OFFER.split(' ')[1]} Rabatt."
+             if "%" in BLACK_FRIDAY_OFFER else "Black Week bei Johnson Services.",
+             "Black Week: jetzt Termin sichern.", "Black Friday für deinen Keller."])]
+          if BLACK_FRIDAY_OFFER else []),
         # Dauerfeuer: JEDER Slot ab dem 1. Advent bis zum 2. Feiertag.
         _ev("weihnachten", "Advent und Weihnachten", date(y, 12, 24), (date(y, 12, 24) - first_advent(y)).days, 2, None,
             "Weihnachtszeit: Winter, Lichter, Zeit mit der Familie. Verbinde die Leistung der Woche "
