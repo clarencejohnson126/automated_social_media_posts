@@ -108,10 +108,10 @@ def slot_index(today: date) -> int:
     return SLOT_INDEX_OFFSET + weeks * 2 + (1 if today.weekday() >= 4 else 0)
 
 
-def write_caption_retry(*args, attempts: int = 4) -> str:
+def write_caption_retry(*args, attempts: int = 4, **kw) -> str:
     for i in range(1, attempts + 1):
         try:
-            return write_caption(*args)
+            return write_caption(*args, **kw)
         except ValueError as e:
             print(f"[{BRAND}] caption rejected ({i}/{attempts}): {e}")
             if i == attempts:
@@ -151,13 +151,25 @@ def plan_for(today: date) -> dict:
     theme = WEEKLY_THEMES[weeks % len(WEEKLY_THEMES)]
     slot = 1 if today.weekday() >= 4 else 0
     service = theme["services"][slot]
-    return {
-        "audience": theme["audience"],
+    from brand_overlay import pick_headline
+    from content_calendar import event_for, season_scene
+    ev = event_for(today)
+    plan = {
+        "audience": (ev and ev.get("audience")) or theme["audience"],
         "service": service,
         "cycle": weeks // len(WEEKLY_THEMES),
-        # Text für Caption- und Bild-Prompts
-        "prompt_audience": f"{theme['audience']} (Thema dieses Posts: {service})",
+        "event": ev["label"] if ev else None,
+        "greeting": bool(ev and ev["greeting"]),
+        "occasion_hint": ev["caption_hint"] if ev else None,
+        "scene_hint": (ev["scene"] if ev and ev["scene"] else "") or season_scene(today),
+        "headline": ev["headline"] if ev else pick_headline(theme["audience"], service, weeks // len(WEEKLY_THEMES)),
     }
+    if plan["greeting"]:
+        plan["prompt_audience"] = "alle Menschen in der Rhein-Neckar- und Rhein-Main-Region (Feiertagsgruß)"
+    else:
+        topic = ev["label"] if ev else service
+        plan["prompt_audience"] = f"{plan['audience']} (Thema dieses Posts: {topic})"
+    return plan
 
 
 def get_page_token(page_id: str) -> str:
@@ -273,11 +285,11 @@ def main() -> None:
     post_index = slot_index(date.today())
     content_type = CONTENT_TYPES[(post_index - 1) % len(CONTENT_TYPES)]
     headline = None
+    plan = {}
     if BRAND == "johnson-services":
-        from brand_overlay import pick_headline
         plan = plan_for(date.today())
         audience = plan["prompt_audience"]
-        headline = pick_headline(plan["audience"], plan["service"], plan["cycle"])
+        headline = plan["headline"]
     else:
         icps = ICPS[BRAND]
         audience = icps[(post_index - 1) % len(icps)]
@@ -294,14 +306,16 @@ def main() -> None:
             post_index=post_index,
             output_path=img,
             headline=headline,
+            scene_hint=plan.get("scene_hint"),
         )
         if not ok or not img.exists() or img.stat().st_size == 0:
             raise RuntimeError("image generation failed (Gemini returned no usable image)")
         print(f"[{BRAND}] Image OK ({img.stat().st_size} bytes)")
 
         print(f"[{BRAND}] Generating captions...")
-        fb_caption = write_caption_retry(BRAND, "fb", content_type, audience, post_index)
-        ig_caption = write_caption_retry(BRAND, "ig", content_type, audience, post_index)
+        occ = dict(occasion=plan.get("occasion_hint"), greeting=plan.get("greeting", False))
+        fb_caption = write_caption_retry(BRAND, "fb", content_type, audience, post_index, **occ)
+        ig_caption = write_caption_retry(BRAND, "ig", content_type, audience, post_index, **occ)
         print(f"[{BRAND}] Captions OK ({len(fb_caption)} fb, {len(ig_caption)} ig chars)")
 
         page_token = get_page_token(PAGE_ID)
@@ -329,17 +343,19 @@ def dry_run() -> None:
     post_index = int(os.environ.get("DRY_RUN_INDEX") or slot_index(date.today()))
     day = date.fromisoformat(os.environ["DRY_RUN_DATE"]) if os.environ.get("DRY_RUN_DATE") else date.today()
     plan = plan_for(day)
-    from brand_overlay import pick_headline
     audience = plan["prompt_audience"]
-    headline = pick_headline(plan["audience"], plan["service"], plan["cycle"])
+    headline = plan["headline"]
+    print(f"[DRY-RUN] {day} event={plan['event']!r} greeting={plan['greeting']} scene={plan['scene_hint']!r}")
     content_type = CONTENT_TYPES[(post_index - 1) % len(CONTENT_TYPES)]
     out = Path(__file__).resolve().parent / "preview"
     img = out / f"{BRAND}-{post_index}.jpg"
     print(f"[DRY-RUN] post_index={post_index} audience={audience!r} content={content_type!r}")
     print(f"[DRY-RUN] headline={headline!r}")
-    if not generate_image(BRAND, "ig", content_type, audience, post_index, img, headline=headline):
+    if not generate_image(BRAND, "ig", content_type, audience, post_index, img, headline=headline,
+                          scene_hint=plan["scene_hint"]):
         raise RuntimeError("image generation failed")
-    cap = write_caption_retry(BRAND, "ig", content_type, audience, post_index)
+    cap = write_caption_retry(BRAND, "ig", content_type, audience, post_index,
+                              occasion=plan["occasion_hint"], greeting=plan["greeting"])
     (out / f"{BRAND}-{post_index}.txt").write_text(cap)
     print(f"[DRY-RUN] image: {img}\n\n{cap}")
 

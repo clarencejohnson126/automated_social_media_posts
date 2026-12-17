@@ -194,8 +194,13 @@ def write_caption(
     content_type: str,
     target_audience: str,
     post_index: int,
+    occasion: str | None = None,
+    greeting: bool = False,
 ) -> str:
     """Generate a German caption for a social media post.
+
+    occasion: saisonaler Anlass (content_calendar), wird in den Text eingebaut.
+    greeting: reiner Feiertagsgruß, nicht salesy (eigene Struktur, kein CTA).
 
     post_index (1-based) drives hook formula rotation so no two posts in a
     batch share the same hook type.
@@ -242,7 +247,21 @@ CTA: 'Kostenloses Erstgespräch' oder 'Jetzt testen' und Link rebelzai.com.
             "Pain-Tags (#Baustellendoku #Stundenzettel), und #RebelzAI."
         )
 
-    prompt = f"""Du bist ein deutscher Social-Media-Texter für {brand_config['name']}.
+    if greeting and brand == "johnson-services":
+        prompt = f"""Du schreibst für {brand_config['name']}, einen Familienbetrieb aus Mannheim
+(Entrümpelung und Umzüge, Rhein-Neckar und Rhein-Main), einen {platform_name}-Post.
+
+{occasion}
+
+Anrede: du/ihr, NIEMALS Sie/Ihnen. Keine Gedankenstriche. Kein englisches Wort.
+Nenne einmal 'Rhein-Neckar' oder 'Rhein-Main' und eine Stadt aus: {', '.join(JOHNSON_CITY_WHITELIST)}.
+{NO_FABRICATION_BLOCK}
+Gib NUR den fertigen Post-Text zurück."""
+    else:
+        prompt = None
+
+    if prompt is None:
+      prompt = f"""Du bist ein deutscher Social-Media-Texter für {brand_config['name']}.
 Branche: {brand_config['niche']}
 Zielgruppe dieses Posts: {target_audience}
 Plattform: {platform_name}
@@ -256,6 +275,8 @@ Wichtig: Nicht das Beispiel kopieren — eigene Variante für diese Zielgruppe s
 {region_block}
 {NO_FABRICATION_BLOCK}
 {voice_block}
+
+{"ANLASS / SAISON (muss im Text klar vorkommen): " + occasion if occasion else ""}
 
 Struktur:
 1. Hook-Satz (nach der vorgegebenen Formel)

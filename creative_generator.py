@@ -368,6 +368,7 @@ def generate_image(
     post_index: int,
     output_path: Path,
     headline: str | None = None,
+    scene_hint: str | None = None,
 ) -> bool:
     """Generate a single image and save to output_path.
 
@@ -393,6 +394,9 @@ def generate_image(
 
         for attempt in range(1, MAX_IMAGE_ATTEMPTS + 1):
             prompt = build_image_prompt(brand, platform, content_type, target_audience, post_index)
+            if scene_hint:
+                prompt += (f"\n\nSAISONALE BILDSTIMMUNG (hat Vorrang vor der Szene oben, "
+                           f"wenn sie sich widersprechen): {scene_hint}. Weiterhin KEIN Text im Bild.")
             data, mime = _generate_raw(client, prompt, "4:5")
             if not data:
                 print(f"[image] attempt {attempt}: no image returned")

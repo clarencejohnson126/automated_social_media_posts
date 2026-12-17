@@ -76,6 +76,11 @@ from the last.**
    **Redaktionsplan:** EINE Zielgruppe pro Woche (`autopost.WEEKLY_THEMES`),
    Di und Fr je eine Leistung (Umzug / Entrümpelung / Haushaltsauflösung).
    Johnson macht Entrümpelung UND Umzüge, beides muss regelmäßig vorkommen.
+   **Saisonkalender** (`content_calendar.py`): Anlässe mit Vorlauf-Fenster
+   (Advent+Weihnachten und Silvester/Neujahr = jeder Slot, sonst 1–2 Posts),
+   am Feiertag selbst ein reiner Gruß ohne Verkauf, jeder Post mit Jahreszeit-
+   Bildstimmung. Vorschau: `WEEKS=52 python content_calendar.py`. Rabatte nur
+   über `JANUARY_OFFER` (echtes Angebot von Clarence), nie erfinden.
 
 6. **Budget discipline.** MAX 10 Gemini images per day. If you need more,
    split across days. Never shotgun 60 variants — pick the 10 best concepts.
